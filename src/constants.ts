@@ -1227,8 +1227,8 @@ export type NativeStyle = 'light' | 'medium' | 'heavy' | 'success';
 // and `gain` (0 to 1) sets how loud the moment is. The same moment never sounds twice within `gapMs`.
 // `settingsKey` is where the menu's Sounds and Music switches are kept.
 // `ambience` is what comes in through the window, looped, at its loudest: birds by day, crickets by night
-// (src/game/sounds.ts `ambienceLevel`). `music` is the level of src/sound/music/, played in file order, and the
-// rest between two tracks.
+// (src/game/sounds.ts `ambienceLevel`). `music` is the level of src/sound/music/, played in file order, the
+// rest between two tracks, and the rate (Hz) they are held in memory at.
 export const SOUND = {
   settingsKey: 'skruv.sound',
   effects: {
@@ -1237,14 +1237,21 @@ export const SOUND = {
     tick: { takes: ['tick-1.wav', 'tick-2.wav', 'tick-3.wav', 'tick-4.wav'], gain: 0.2, gapMs: 45 },
     home: { takes: ['home-1.mp3', 'home-2.mp3', 'home-3.mp3'], gain: 0.4, gapMs: 120 },
     lock: { takes: ['lock-1.mp3'], gain: 0.45, gapMs: 120 },
+    // A part landing: panels and legs thud, hardware clatters (`landing`).
+    thud: { takes: ['thud-1.wav', 'thud-2.wav', 'thud-3.wav', 'thud-4.wav'], gain: 0.5, gapMs: 70 },
+    clatter: { takes: ['clatter-1.wav', 'clatter-2.wav', 'clatter-3.wav', 'clatter-4.wav'], gain: 0.3, gapMs: 70 },
     page: { takes: ['page-1.mp3', 'page-2.mp3', 'page-3.mp3', 'page-4.mp3'], gain: 0.3, gapMs: 120 },
   },
+  // A landing slower than `minSpeed` (m/s) is silent, one at `fullSpeed` or more plays at full level, and one between in
+  // proportion. Bodies lighter than `clatterBelow` (kg; hardware simulates at PHYSICS.minBodyMass) clatter.
+  landing: { minSpeed: 0.4, fullSpeed: 2.5, clatterBelow: 0.3 },
   ambience: { birds: { file: 'birds.mp3', gain: 0.2 }, crickets: { file: 'crickets.mp3', gain: 0.12 } },
-  music: { gain: 0.5, restMs: 15_000 },
+  music: { gain: 0.5, restMs: 15_000, sampleRate: 32_000 },
 } satisfies {
   settingsKey: string;
   ambience: Record<string, { file: string; gain: number }>;
-  music: { gain: number; restMs: number };
+  music: { gain: number; restMs: number; sampleRate: number };
+  landing: { minSpeed: number; fullSpeed: number; clatterBelow: number };
   effects: Record<string, { takes: string[]; gain: number; gapMs: number }>;
 };
 

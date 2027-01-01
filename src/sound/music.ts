@@ -1,85 +1,73 @@
-// The music: one audio element that plays the tracks round and round, a short rest between two, so the
-// room is quiet now and then. Streamed rather than decoded whole: two minutes of stereo is 40 MB decoded.
+// The music: the tracks played round and round, a short rest between two, so the room is quiet now and then.
+// It goes through the same Web Audio context as every other sound (src/sound/player.ts), as Marble Horde's
+// does: one touch unlocks both, and a hidden page pauses both. Never an <audio> element, which iOS unlocks
+// by rules of its own. Only the track playing is held decoded, since one is about 30 MB.
 
-/** The part of an audio element this uses, so a test can stand one in. */
-export type MusicElement = Pick<HTMLAudioElement, 'src' | 'paused' | 'play' | 'pause' | 'addEventListener'>;
-
-export interface MusicDeps {
-  element: MusicElement;
+export interface MusicDeps<Track> {
   /** The tracks' URLs, in playing order. */
-  tracks: readonly string[];
+  urls: readonly string[];
   /** The index of the track to open with. */
   first: number;
   /** The rest between two tracks, ms. */
   restMs: number;
+  /** Fetches and decodes one track. */
+  load: (url: string) => Promise<Track>;
+  /** Plays a track once and calls `ended` at its end; returns how to fade it out early, which never calls `ended`. */
+  play: (track: Track, ended: () => void) => () => void;
   /** `setTimeout`-shaped: runs `fn` after `ms`, returns the cancel. */
   schedule: (fn: () => void, ms: number) => () => void;
   onError?: (error: unknown) => void;
 }
 
 /**
- * `{ unlock, setOn, setVisible }`: music plays while it is on, the page is visible and a touch or key has
- * unlocked it. Call `unlock` from every touch and key: it also starts music a phone call stopped. A track
- * that won't load is skipped; when none will, the music gives up.
+ * `{ unlock, setOn }`: music plays while it is on, from the first `unlock` (a touch or a key; further ones do
+ * nothing). Switched off it fades out, and switched on again it opens with the next track. A track that won't
+ * load is skipped; when none will, the music gives up until it is switched on again.
  */
-export function createMusic({ element, tracks, first, restMs, schedule, onError = (error) => console.warn('music:', error) }: MusicDeps) {
-  let index = first % tracks.length;
+export function createMusic<Track>({ urls, first, restMs, load, play, schedule, onError = (error) => console.warn('music:', error) }: MusicDeps<Track>) {
+  let index = first % urls.length;
   let on = false;
-  let visible = true;
   let unlocked = false;
   let failures = 0;
-  let cancelRest: (() => void) | null = null;
-  let over = false;
-  element.src = tracks[index]!;
+  // Ends whatever is going on: a load, a track or a rest. Null while there is nothing to end.
+  let stop: (() => void) | null = null;
 
-  function advance() {
-    over = false;
-    index = (index + 1) % tracks.length;
-    element.src = tracks[index]!;
+  function next() {
+    const url = urls[index]!;
+    index = (index + 1) % urls.length;
+    let dropped = false;
+    stop = () => (dropped = true);
+    load(url).then(
+      (track) => {
+        if (dropped) return;
+        failures = 0;
+        stop = play(track, () => (stop = schedule(next, restMs)));
+      },
+      (error: unknown) => {
+        if (dropped) return;
+        onError(error);
+        if (++failures < urls.length) next();
+      },
+    );
   }
 
   function update() {
-    if (!on || !visible || !unlocked || failures >= tracks.length) {
-      cancelRest?.();
-      cancelRest = null;
-      if (!element.paused) element.pause();
+    if (on && unlocked) {
+      if (!stop) next();
       return;
     }
-    if (cancelRest) return;
-    // The rest was cut short by the page going away or the switch: straight on to the next track.
-    if (over) advance();
-    // A refusal (no touch yet, or a pause landing first) is retried by the next touch.
-    if (element.paused) element.play().catch(() => {});
-  }
-
-  element.addEventListener('playing', () => {
+    stop?.();
+    stop = null;
     failures = 0;
-  });
-  element.addEventListener('ended', () => {
-    over = true;
-    cancelRest = schedule(() => {
-      cancelRest = null;
-      update();
-    }, restMs);
-  });
-  element.addEventListener('error', () => {
-    failures++;
-    onError(`${tracks[index]} did not play`);
-    advance();
-    update();
-  });
+  }
 
   return {
     unlock() {
       unlocked = true;
       update();
     },
-    setOn(next: boolean) {
-      on = next;
-      update();
-    },
-    setVisible(next: boolean) {
-      visible = next;
+    setOn(value: boolean) {
+      on = value;
       update();
     },
   };
