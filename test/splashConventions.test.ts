@@ -14,21 +14,23 @@ const booklet = read('src/ui/booklet.ts');
 const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
 const [pageW, pageH] = BOOKLET.pageSize;
 const { gutter, shadow, radius } = BOOKLET_UI.page;
+// Centred between the side safe-area margins: the iPhone Duo's camera strip is down the right edge.
+const LEFT = 'left: calc((100vw + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);';
 // The page look's width, as booklet.ts's `.booklet-leaf` and index.html's `.pre-splash` both write it.
-const FIT = `width: min(calc(100vw - ${2 * gutter}px), ${pageW}px, calc(${BOOKLET_UI.maxHeight * 100}dvh * ${pageW} / ${pageH}));`;
+const FIT = `width: min(calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - ${2 * gutter}px), ${pageW}px, calc(${BOOKLET_UI.maxHeight * 100}dvh * ${pageW} / ${pageH}));`;
 
 describe('pre-splash: the catalog cover (1.6.1, 1.9.1, 1.9.1.5)', () => {
-  it("sits where the catalog's open page sits — centred over the room, at its fit", () => {
+  it("sits where the catalog's open page sits — centred in the clear of the safe area, at its fit", () => {
     const rule = html.slice(html.indexOf('.pre-splash {'), html.indexOf('}', html.indexOf('.pre-splash {')));
-    expect(rule).toContain('left: 50%;');
+    expect(rule).toContain(LEFT);
     expect(rule).toContain('top: 50%;');
     expect(rule).toContain('transform: translate(-50%, -50%);');
     expect(rule).toContain(FIT);
     // The real page's own rules, which this copies.
     const leaf = booklet.slice(booklet.indexOf('.booklet-leaf {'), booklet.indexOf('\n    }', booklet.indexOf('.booklet-leaf {')));
-    expect(leaf).toContain('left: 50%;');
+    expect(leaf).toContain("left: calc((100vw + ${env('left')} - ${env('right')}) / 2);");
     expect(leaf).toContain('top: 50%;');
-    expect(leaf).toContain("width: min(calc(100vw - ${2 * gutter}px), ${pageW}px, calc(${BOOKLET_UI.maxHeight * 100}dvh * ${pageW} / ${pageH}));");
+    expect(leaf).toContain("width: min(calc(100vw - ${env('left')} - ${env('right')} - ${2 * gutter}px), ${pageW}px, calc(${BOOKLET_UI.maxHeight * 100}dvh * ${pageW} / ${pageH}));");
   });
 
   it('is the page alone: no sheet surface, handle or control bar, no counter', () => {
