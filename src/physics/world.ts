@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { FASTENER, PHYSICS, SLIDE } from '../constants.js';
 import { colliderBoxes, sizeAndCentre } from '../game/stageBoxes.js';
+import { landingSpeed } from '../game/landing.js';
 import { createAccumulator } from './stepping.js';
 import type { Pose, Quat, Vec3 } from '../../tools/validate/lib/geometry.js';
 import { multiplyQuaternions } from '../../tools/validate/lib/geometry.js';
@@ -93,7 +94,9 @@ export async function createPhysicsWorld() {
 
   const accumulator = createAccumulator(PHYSICS.timestep, PHYSICS.maxStepsPerFrame);
   // Every registered body, keyed by itself: what `step` syncs and `retune` re-applies to, in register order.
-  const bodies = new Map<Body, { mesh: PoseTarget; friction: number | undefined }>();
+  // `fall` is its vertical speed after the last step (m/s, down negative), for `onLand`.
+  const bodies = new Map<Body, { mesh: PoseTarget; friction: number | undefined; fall: number }>();
+  let landed: ((speed: number, mass: number) => void) | null = null;
 
   /**
    * Glues `mesh` to a new dynamic body at `position`/`rotation`. Its shape is one cuboid
@@ -125,7 +128,7 @@ export async function createPhysicsWorld() {
     });
     mesh.position.set(...position);
     mesh.quaternion.set(...rotation);
-    bodies.set(body, { mesh, friction });
+    bodies.set(body, { mesh, friction, fall: 0 });
     return body;
   }
 
@@ -133,7 +136,11 @@ export async function createPhysicsWorld() {
     const steps = accumulator.consume(delta);
     if (steps === 0) return;
     for (let i = 0; i < steps; i++) world.step();
-    for (const [body, { mesh }] of bodies) {
+    let hardest = 0;
+    let speed = 0;
+    let mass = 0;
+    for (const [body, record] of bodies) {
+      const { mesh } = record;
       // Kinematic bodies are synced even if Rapier has put them to sleep: a held or placed
       // part must always show the pose `move` gave it.
       if (body.isSleeping() && !body.isKinematic()) continue;
@@ -141,7 +148,22 @@ export async function createPhysicsWorld() {
       mesh.position.set(x, y, z);
       const r = body.rotation();
       mesh.quaternion.set(r.x, r.y, r.z, r.w);
+      // A body in the hand is never falling, however fast it is carried down.
+      const fall = body.isKinematic() ? 0 : body.linvel().y;
+      const hit = body.isKinematic() ? 0 : landingSpeed(record.fall, fall);
+      record.fall = fall;
+      if (hit * body.mass() > hardest) {
+        hardest = hit * body.mass();
+        speed = hit;
+        mass = body.mass();
+      }
     }
+    if (hardest > 0) landed?.(speed, mass);
+  }
+
+  /** `fn(speed, mass)` hears a falling body stopped by what it lands on, m/s and kg: the hardest landing of a step, once. */
+  function onLand(fn: (speed: number, mass: number) => void) {
+    landed = fn;
   }
 
   /** Takes a body out of the simulation: it follows `move` and pushes dynamic bodies aside. */
@@ -317,7 +339,7 @@ export async function createPhysicsWorld() {
     return { bodies: world.bodies.len(), colliders: world.colliders.len(), joints: world.impulseJoints.len(), registered: bodies.size };
   }
 
-  return { register, step, grab, move, release, place, join, slide, unjoin, retune, remove, census };
+  return { register, step, onLand, grab, move, release, place, join, slide, unjoin, retune, remove, census };
 }
 
 export type PhysicsWorld = Awaited<ReturnType<typeof createPhysicsWorld>>;

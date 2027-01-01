@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { SOUND } from '../src/constants.js';
 import { CUE } from '../src/game/haptics.js';
 import { ambienceLevel, createTakes, effectFiles, parseSettings } from '../src/game/sounds.js';
+import { landingSpeed, landingStrength } from '../src/game/landing.js';
+import { createPhysicsWorld } from '../src/physics/world.js';
 import { createMusic } from '../src/sound/music.js';
 import { ambienceUrls, createSoundPlayer, effectUrls, musicUrls } from '../src/sound/player.js';
 import type { Context } from '../src/sound/player.js';
@@ -60,6 +62,45 @@ describe('parseSettings', () => {
   });
 });
 
+describe('a landing', () => {
+  const { minSpeed, fullSpeed } = SOUND.landing;
+  it('is a fall cut short, never a slow settle, a fall still going, or a rise', () => {
+    expect(landingSpeed(-2, 0)).toBe(2);
+    expect(landingSpeed(-2, 0.1)).toBe(2);
+    for (const [before, after] of [[-minSpeed / 2, 0], [-2, -2.1], [-2, -1.9], [1, 0], [0, 0]] as const) expect(landingSpeed(before, after)).toBe(0);
+  });
+
+  it('is louder the harder it is, up to full', () => {
+    expect(landingStrength(fullSpeed)).toBe(1);
+    expect(landingStrength(fullSpeed * 3)).toBe(1);
+    expect(landingStrength(minSpeed)).toBeGreaterThan(0);
+    expect(landingStrength(1)).toBeLessThan(landingStrength(2));
+    expect(createTakes({ now: () => 0 }).next('thud', 0.5)!.gain).toBe(SOUND.effects.thud.gain / 2);
+  });
+
+  it('is heard once from the physics, as hard as the fall, and not from a part in the hand', async () => {
+    const physics = await createPhysicsWorld();
+    const heard: [number, number][] = [];
+    physics.onLand((speed, mass) => heard.push([speed, mass]));
+    const mesh = { position: { set() {} }, quaternion: { set() {} } };
+    const body = physics.register(mesh, { halfExtents: [0.1, 0.02, 0.1], mass: 2, position: [0, 0.5, 0], rotation: [0, 0, 0, 1] });
+    const run = (frames: number) => {
+      for (let i = 0; i < frames; i++) physics.step(1 / 60);
+    };
+    run(120);
+    expect(heard).toHaveLength(1);
+    expect(heard[0]![0]).toBeGreaterThan(2);
+    expect(heard[0]![1]).toBeCloseTo(2);
+    physics.grab(body);
+    for (let y = 0.5; y > 0.1; y -= 0.05) {
+      physics.move(body, [0, y, 0]);
+      run(1);
+    }
+    run(5);
+    expect(heard).toHaveLength(1);
+  });
+});
+
 describe('ambienceLevel', () => {
   const { birds, crickets } = SOUND.ambience;
   it('is birds from sunrise to sunset and crickets at midnight', () => {
@@ -76,99 +117,113 @@ describe('ambienceLevel', () => {
 });
 
 describe('createMusic', () => {
-  function setup({ refuse = false } = {}) {
-    const listeners: Record<string, () => void> = {};
-    const element = {
-      src: '',
-      paused: true,
-      play: vi.fn(async () => {
-        if (refuse) throw new Error('NotAllowedError');
-        element.paused = false;
-        listeners.playing?.();
-      }),
-      pause: vi.fn(() => void (element.paused = true)),
-      addEventListener: (type: string, fn: () => void) => void (listeners[type] = fn),
-    };
+  function setup({ broken = [] as string[] } = {}) {
+    const heard: string[] = [];
+    const faded: string[] = [];
+    let ended: (() => void) | null = null;
     let rest: (() => void) | null = null;
     const onError = vi.fn();
     const music = createMusic({
-      element: element as unknown as HTMLAudioElement,
-      tracks: ['a', 'b', 'c'],
+      urls: ['a', 'b', 'c'],
       first: 1,
       restMs: 10,
+      load: async (url) => {
+        if (broken.includes(url)) throw new Error(url);
+        return url;
+      },
+      play: (track, done) => {
+        heard.push(track);
+        ended = done;
+        return () => void faded.push(track);
+      },
       schedule: (fn) => {
         rest = fn;
         return () => void (rest = null);
       },
       onError,
     });
-    const end = () => {
-      element.paused = true;
-      listeners.ended!();
-    };
-    return { music, element, end, fail: () => listeners.error!(), rested: () => rest?.(), resting: () => rest !== null, onError };
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    return { music, heard, faded, onError, settle, end: () => ended!(), rested: () => rest!(), resting: () => rest !== null };
   }
 
-  it('waits for a touch, then plays from the first track round to the start again', () => {
-    const { music, element, end, rested } = setup();
+  it('waits for a touch, then plays round to the start again, resting between', async () => {
+    const { music, heard, settle, end, rested } = setup();
     music.setOn(true);
-    expect(element.play).not.toHaveBeenCalled();
+    await settle();
+    expect(heard).toEqual([]);
     music.unlock();
-    const heard = [element.src];
+    await settle();
     for (let i = 0; i < 3; i++) {
       end();
+      await settle();
+      expect(heard).toHaveLength(i + 1);
       rested();
-      heard.push(element.src);
-      expect(element.paused).toBe(false);
+      await settle();
     }
     expect(heard).toEqual(['b', 'c', 'a', 'b']);
   });
 
-  it('keeps the rest through a touch', () => {
-    const { music, element, end, resting } = setup();
+  it('starts one track however many touches, while loading, playing and resting', async () => {
+    const { music, heard, settle, end, resting } = setup();
     music.setOn(true);
+    music.unlock();
+    music.unlock();
+    await settle();
     music.unlock();
     end();
     music.unlock();
-    expect(element.paused).toBe(true);
+    await settle();
+    expect(heard).toEqual(['b']);
     expect(resting()).toBe(true);
   });
 
-  it('pauses and picks up where it was, for the switch and for a hidden page', () => {
-    const { music, element } = setup();
+  it('fades out when switched off, and opens with the next track when switched on', async () => {
+    const { music, heard, faded, settle } = setup();
     music.setOn(true);
     music.unlock();
-    for (const set of [music.setOn, music.setVisible]) {
-      set(false);
-      expect(element.paused).toBe(true);
-      set(true);
-      expect([element.paused, element.src]).toEqual([false, 'b']);
-    }
+    await settle();
+    music.setOn(false);
+    expect(faded).toEqual(['b']);
+    music.setOn(true);
+    await settle();
+    expect(heard).toEqual(['b', 'c']);
   });
 
-  it('goes on to the next track when the page was hidden during a rest', () => {
-    const { music, element, end, resting } = setup();
+  it('plays nothing when switched off during a load or a rest', async () => {
+    const { music, heard, settle, end, resting } = setup();
     music.setOn(true);
     music.unlock();
+    music.setOn(false);
+    await settle();
+    expect(heard).toEqual([]);
+    music.setOn(true);
+    await settle();
     end();
-    music.setVisible(false);
+    music.setOn(false);
     expect(resting()).toBe(false);
-    music.setVisible(true);
-    expect([element.paused, element.src]).toEqual([false, 'c']);
   });
 
-  it('skips a track that will not load, and gives up when none will', () => {
-    const { music, element, fail, onError } = setup({ refuse: true });
+  it('skips a track that will not load', async () => {
+    const { music, heard, onError, settle } = setup({ broken: ['b'] });
     music.setOn(true);
     music.unlock();
-    fail();
-    expect(element.src).toBe('c');
-    fail();
-    fail();
-    const tries = element.play.mock.calls.length;
+    await settle();
+    expect(heard).toEqual(['c']);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up when none will, until it is switched on again', async () => {
+    const { music, onError, settle } = setup({ broken: ['a', 'b', 'c'] });
+    music.setOn(true);
     music.unlock();
-    expect(element.play).toHaveBeenCalledTimes(tries);
+    await settle();
+    music.unlock();
+    await settle();
     expect(onError).toHaveBeenCalledTimes(3);
+    music.setOn(false);
+    music.setOn(true);
+    await settle();
+    expect(onError).toHaveBeenCalledTimes(6);
   });
 });
 
@@ -176,6 +231,7 @@ describe('createSoundPlayer', () => {
   function setup() {
     const started: unknown[] = [];
     const fade = vi.fn();
+    const sources: { onended: (() => void) | null }[] = [];
     const context = {
       state: 'suspended',
       currentTime: 0,
@@ -188,14 +244,15 @@ describe('createSoundPlayer', () => {
       }),
       createGain: () => ({ gain: { value: 1, setTargetAtTime: fade }, connect() {} }),
       createBufferSource: () => {
-        const source = { buffer: null, connect() {}, start: () => started.push(source.buffer) };
+        const source = { buffer: null, onended: null, connect() {}, stop() {}, start: () => started.push(source.buffer) };
+        sources.push(source);
         return source;
       },
     };
     const createContext = vi.fn(() => context as unknown as Context);
     const onError = vi.fn();
     const player = createSoundPlayer({ urls: { a: '/a', bad: '/bad' }, createContext, load: async (url) => new ArrayBuffer(url === '/bad' ? 0 : 1), onError });
-    return { player, context, createContext, onError, started, fade };
+    return { player, context, createContext, onError, started, fade, sources };
   }
   const settle = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -229,6 +286,18 @@ describe('createSoundPlayer', () => {
     expect(context.state).toBe('running');
     player.play('a', 1);
     expect(started).toHaveLength(1);
+  });
+
+  it('plays a track to its end, or fades it without calling it ended', () => {
+    const { player, sources, fade } = setup();
+    player.unlock();
+    const ended = vi.fn();
+    player.track({} as AudioBuffer, 0.5, ended);
+    sources[0]!.onended!();
+    expect(ended).toHaveBeenCalledTimes(1);
+    player.track({} as AudioBuffer, 0.5, ended)();
+    expect(sources[1]!.onended).toBeNull();
+    expect(fade).toHaveBeenLastCalledWith(0, 0, expect.any(Number));
   });
 
   it('starts a loop once, and only fades it after', async () => {

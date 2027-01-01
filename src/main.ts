@@ -4,6 +4,7 @@ import { pickableSet } from './game/pickable.js';
 import { ANY, clearEvent, createBus, EVENT, fpsEvent, sessionEvent, tuneEvent } from './game/events.js';
 import { createHaptics, cueFor, patternFor } from './game/haptics.js';
 import type { Haptics } from './game/haptics.js';
+import { landingStrength } from './game/landing.js';
 import { packedBox } from './game/boxLayout.js';
 import { ITEM_ID, ITEM_IDS, itemById, setItem } from './game/item.js';
 import { createItemSlot } from './game/itemSlot.js';
@@ -29,7 +30,7 @@ import { createStageLight } from './scene/stageLight.js';
 import { createBookletPages } from './scene/bookletPages.js';
 import { createCatalogPages } from './scene/catalogPages.js';
 import { createMusic } from './sound/music.js';
-import { ambienceUrls, createSoundPlayer, effectUrls, musicUrls, playAsAmbient } from './sound/player.js';
+import { ambienceUrls, createSoundPlayer, decodeMusic, effectUrls, musicUrls, playAsAmbient } from './sound/player.js';
 import { createCatalogSheet } from './ui/catalogSheet.js';
 import { createControlCluster } from './ui/controlCluster.js';
 import { createManualFan } from './ui/manualFan.js';
@@ -37,6 +38,16 @@ import { createMenuButton } from './ui/menuButton.js';
 import type { MetricsOverlay } from './ui/metricsOverlay.js';
 import { createResetButton } from './ui/resetButton.js';
 import { createToggleButton } from './ui/toggleButton.js';
+
+/**
+ * A file's bytes; an answer that isn't the file is an error, not silence. Inside the app, Capacitor serves
+ * media files without an HTTP status, which reads as 0 and not `ok`: those are the file.
+ */
+async function fetchBytes(url: string) {
+  const reply = await fetch(url);
+  if (!reply.ok && reply.status !== 0) throw new Error(`${url}: ${reply.status}`);
+  return reply.arrayBuffer();
+}
 
 /** Runs `fn` after `ms`; returns the cancel. */
 function after(fn: () => void, ms: number) {
@@ -131,24 +142,24 @@ const soundSettings = parseSettings(soundStore.read());
 const player = createSoundPlayer({
   urls: { ...effectUrls, ...ambienceUrls },
   createContext: () => new AudioContext({ latencyHint: 'interactive' }),
-  load: async (url) => (await fetch(url)).arrayBuffer(),
+  load: fetchBytes,
 });
 const takes = createTakes({ now: () => performance.now() });
-function sound(name: SoundName) {
+function sound(name: SoundName, strength?: number) {
   if (!soundSettings.sounds) return;
-  const take = takes.next(name);
+  const take = takes.next(name, strength);
   if (take) player.play(take.file, take.gain);
 }
-const musicElement = new Audio();
-musicElement.preload = 'none';
-player.attach(musicElement, SOUND.music.gain);
+// A part let go lands with a sound of its own weight and speed.
+physics.onLand((speed, mass) => sound(mass < SOUND.landing.clatterBelow ? 'clatter' : 'thud', landingStrength(speed)));
 const tracks = Object.values(musicUrls);
 const music = createMusic({
-  element: musicElement,
-  tracks,
+  urls: tracks,
   // A different opening from one visit to the next.
   first: Math.floor(Math.random() * tracks.length),
   restMs: SOUND.music.restMs,
+  load: async (url) => decodeMusic(await fetchBytes(url), SOUND.music.sampleRate),
+  play: (track, ended) => player.track(track, SOUND.music.gain, ended),
   schedule: after,
 });
 music.setOn(soundSettings.music);
@@ -160,10 +171,8 @@ for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
   }, { capture: true });
 }
 document.addEventListener('visibilitychange', () => {
-  const visible = document.visibilityState !== 'hidden';
-  if (visible) player.resume();
-  else player.suspend();
-  music.setVisible(visible);
+  if (document.visibilityState === 'hidden') player.suspend();
+  else player.resume();
 });
 const ambience: Ambience[] = ['birds', 'crickets'];
 const haptics: Haptics = {

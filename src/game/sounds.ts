@@ -5,7 +5,7 @@
 import { SOUND, STAGE } from '../constants.js';
 import { daylightAt, starlightAt } from './scenery.js';
 
-/** A moment with a sound: every haptic cue, and a page turning. */
+/** A moment with a sound: every haptic cue, a part landing, and a page turning. */
 export type SoundName = keyof typeof SOUND.effects;
 
 /** One recording to play: its file in src/sound/effects/, and its level (0 to 1). */
@@ -18,20 +18,20 @@ export interface Take {
 export const effectFiles = (): string[] => Object.values(SOUND.effects).flatMap((effect) => [...effect.takes]);
 
 /**
- * `next(name)`: the take to play now, or null when the same moment sounded less than its `gapMs` ago
+ * `next(name, strength)`: the take to play now, `strength` (0 to 1) of its level, or null when the same moment sounded less than its `gapMs` ago
  * (a fast crank never piles up). Takes go round in order, so one never plays twice running.
  */
 export function createTakes({ now }: { now: () => number }) {
   const played = new Map<SoundName, { at: number; index: number }>();
   return {
-    next(name: SoundName): Take | null {
+    next(name: SoundName, strength = 1): Take | null {
       const { takes, gain, gapMs } = SOUND.effects[name];
       const last = played.get(name);
       const at = now();
       if (last && at - last.at < gapMs) return null;
       const index = last ? (last.index + 1) % takes.length : 0;
       played.set(name, { at, index });
-      return { file: takes[index]!, gain };
+      return { file: takes[index]!, gain: gain * strength };
     },
   };
 }

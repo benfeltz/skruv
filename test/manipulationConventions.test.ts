@@ -93,7 +93,7 @@ describe('physics boundary', () => {
     expect(world).toMatch(/function remove\(body: Body\)/);
     expect(world).toMatch(/function census\(\)/);
     expect(world).toMatch(/function slide\(joint: PhysicsJoint, target: number \| null\)/);
-    expect(world).toMatch(/return \{ register, step, grab, move, release, place, join, slide, unjoin, retune, remove, census \};/);
+    expect(world).toMatch(/return \{ register, step, onLand, grab, move, release, place, join, slide, unjoin, retune, remove, census \};/);
   });
 
   // 1.7.1: the box is a part — one dynamic multi-collider body — so the 1.5 static slabs went.
