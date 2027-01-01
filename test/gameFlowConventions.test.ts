@@ -79,8 +79,8 @@ describe('highlight and booklet stay aids (decision 8)', () => {
   });
 });
 
-describe('no audio (0.0.1)', () => {
-  it.each(['src/main.ts', 'src/scene/itemWorld.ts', 'src/ui/booklet.ts', 'src/ui/resetButton.ts', 'src/scene/highlight.ts', 'src/scene/flatpack.ts', 'src/scene/bookletPages.ts'])(
+describe('sound is played from src/main.ts and src/sound/ only', () => {
+  it.each(['src/scene/itemWorld.ts', 'src/ui/booklet.ts', 'src/ui/resetButton.ts', 'src/scene/highlight.ts', 'src/scene/flatpack.ts', 'src/scene/bookletPages.ts'])(
     '%s plays nothing',
     (path) => {
       expect(read(path)).not.toMatch(/\bAudio(Context|Listener)?\b|PositionalAudio|\.play\(/);
@@ -282,7 +282,8 @@ describe("the manual's band shrinks the room's view (1.9.7.1.2)", () => {
 
 describe("the room's save wiring (1.9.9.5)", () => {
   it('writes through the web store under the SAVE key', () => {
-    expect(main).toMatch(/createWebStore\(localStorage, SAVE\.key\)/);
+    expect(main).toMatch(/createWebStore\(localStorage, key\)/);
+    expect(main).toMatch(/const store = openStore\(SAVE\.key\);/);
   });
 
   it('snapshots every world the slot holds, never a current one alone', () => {
@@ -323,7 +324,7 @@ describe('the room restores at boot (1.9.9.1)', () => {
   });
 
   it("a world's page turns are rest points once built, but a restore is not one", () => {
-    expect(main).toMatch(/const adopt = \(world: ItemWorld\) => world\.booklet\.onChange\(\(\) => restoring \|\| saver\.changed\(\)\);/);
+    expect(main).toMatch(/const adopt = \(world: ItemWorld\) => \{\s+world\.booklet\.onChange\(\(\) => restoring \|\| saver\.changed\(\)\);/);
     expect(main).toMatch(/restoring = false;/);
   });
 

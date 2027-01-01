@@ -1222,6 +1222,22 @@ export const HAPTICS = {
 /** A native haptic: Capacitor's three impact styles, plus its success notification. */
 export type NativeStyle = 'light' | 'medium' | 'heavy' | 'success';
 
+// The building sounds (src/game/sounds.ts, played by src/sound/player.ts), one per haptic cue and one for a
+// page turning. `takes` are the recordings in src/sound/effects/, played in turn; they share one peak level,
+// and `gain` (0 to 1) sets how loud the moment is. The same moment never sounds twice within `gapMs`.
+// `settingsKey` is where the menu's Sounds switch is kept.
+export const SOUND = {
+  settingsKey: 'skruv.sound',
+  effects: {
+    seat: { takes: ['seat-1.wav', 'seat-2.wav', 'seat-3.wav'], gain: 0.5, gapMs: 40 },
+    engage: { takes: ['engage-1.wav', 'engage-2.wav', 'engage-3.wav', 'engage-4.wav'], gain: 0.25, gapMs: 40 },
+    tick: { takes: ['tick-1.wav', 'tick-2.wav', 'tick-3.wav', 'tick-4.wav'], gain: 0.2, gapMs: 45 },
+    home: { takes: ['home-1.mp3', 'home-2.mp3', 'home-3.mp3'], gain: 0.4, gapMs: 120 },
+    lock: { takes: ['lock-1.mp3'], gain: 0.45, gapMs: 120 },
+    page: { takes: ['page-1.mp3', 'page-2.mp3', 'page-3.mp3', 'page-4.mp3'], gain: 0.3, gapMs: 120 },
+  },
+} satisfies { settingsKey: string; effects: Record<string, { takes: string[]; gain: number; gapMs: number }> };
+
 // The Capacitor shell: the iOS app serves the bundled build from capacitor://localhost/ and
 // can't append a query to a bundled file, so its scheme is how the page knows it is inside.
 // Android's shell serves from https://localhost and is not detected yet.
