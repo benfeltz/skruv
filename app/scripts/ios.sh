@@ -19,7 +19,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 TEAM="${SKRUV_TEAM:-P48A4S4YXT}"
-BUNDLE_ID=com.benfeltz.skruv
+BUNDLE_ID=site.skruv
 CONFIG=Release
 DERIVED=build/DerivedData
 APP="$DERIVED/Build/Products/$CONFIG-iphoneos/App.app"

@@ -8,7 +8,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const live = process.env.CAP_LIVE_URL;
 
 const config: CapacitorConfig = {
-  appId: 'com.benfeltz.skruv',
+  appId: 'site.skruv',
   appName: 'Skruv',
   webDir: '../web/dist',
   server: live ? { url: live, cleartext: true } : {},

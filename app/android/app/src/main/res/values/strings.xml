@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Skruv</string>
     <string name="title_activity_main">Skruv</string>
-    <string name="package_name">com.benfeltz.skruv</string>
-    <string name="custom_url_scheme">com.benfeltz.skruv</string>
+    <string name="package_name">site.skruv</string>
+    <string name="custom_url_scheme">site.skruv</string>
 </resources>
