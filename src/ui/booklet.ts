@@ -128,16 +128,17 @@ function injectStyle() {
       outline: 2px solid ${css(COLORS.uiAccent)};
       outline-offset: 3px;
     }
-    /* The page: centred over the room at full size when open; closed, the element is scaled
+    /* The page: centred over the room, between the side safe-area margins (the iPhone Duo's camera
+       and clock are down the right edge), at full size when open; closed, the element is scaled
        and moved onto the thumb's own rect by an inline transform (\`settle\`), and the
        transition between is the grow. */
     .booklet-leaf {
       position: fixed;
-      left: 50%;
+      left: calc((100vw + ${env('left')} - ${env('right')}) / 2);
       top: 50%;
       z-index: 3;
       transform-origin: 0 0;
-      width: min(calc(100vw - ${2 * gutter}px), ${pageW}px, calc(${BOOKLET_UI.maxHeight * 100}dvh * ${pageW} / ${pageH}));
+      width: min(calc(100vw - ${env('left')} - ${env('right')} - ${2 * gutter}px), ${pageW}px, calc(${BOOKLET_UI.maxHeight * 100}dvh * ${pageW} / ${pageH}));
       color: ${css(COLORS.uiText)};
       font: 600 15px/1 system-ui, -apple-system, sans-serif;
       transition: transform ${growMs}ms ease-out, visibility 0s linear ${growMs}ms;
@@ -337,7 +338,7 @@ function injectStyle() {
       --strip-top: ${gutter}px;
       top: auto;
       bottom: var(--strip-reserve);
-      width: min(calc(100vw - ${2 * gutter}px), ${pageW}px, calc((100dvh - var(--strip-reserve) - var(--strip-top)) * ${pageW} / ${pageH}));
+      width: min(calc(100vw - ${env('left')} - ${env('right')} - ${2 * gutter}px), ${pageW}px, calc((100dvh - var(--strip-reserve) - var(--strip-top)) * ${pageW} / ${pageH}));
     }
     @media (orientation: portrait) {
       .booklet-leaf[data-docked='strip'] { --strip-top: ${clusterBottom}px; }
