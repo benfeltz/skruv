@@ -318,7 +318,7 @@ function buildItemWorld({ scene, camera, domElement, physics, cameraControls, ev
       const cue = homeCue(kind);
       if (cue) haptics.cue(cue);
     },
-    // A drawer reaching either end of its runners seats like a part: one buzz, no sound.
+    // A drawer reaching either end of its runners seats like a part.
     onSlideEnd: () => haptics.cue(CUE.SEAT),
   });
   insetPanel.connect(router);

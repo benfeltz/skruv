@@ -132,8 +132,8 @@ describe('seat assist and flash (1.4.1)', () => {
     expect(assist).toMatch(/easeToward\([^)]*SNAP\.assistStrength, delta\)/);
   });
 
-  it('plays no audio anywhere (dropped for 0.0.1)', () => {
-    for (const path of ['src/main.ts', 'src/scene/itemWorld.ts', 'src/scene/gestureRouter.ts', 'src/scene/sprue.ts', 'src/game/partMesh.ts']) {
+  it('leaves sound to src/main.ts and src/sound/: the room and the rules name cues, never play them', () => {
+    for (const path of ['src/game/sounds.ts', 'src/scene/itemWorld.ts', 'src/scene/gestureRouter.ts', 'src/scene/sprue.ts', 'src/game/partMesh.ts']) {
       expect(read(path)).not.toMatch(/\bAudio(Context|Listener)?\b|PositionalAudio|\.play\(/);
     }
   });

@@ -1,8 +1,9 @@
-import { CATALOG, LAYER, RENDER, SAVE, SHELL, STAGE, TUNE } from './constants.js';
+import { CATALOG, LAYER, RENDER, SAVE, SHELL, SOUND, STAGE, TUNE } from './constants.js';
 import { catalogEntries, createCatalog } from './game/catalogModel.js';
 import { pickableSet } from './game/pickable.js';
 import { ANY, clearEvent, createBus, EVENT, fpsEvent, sessionEvent, tuneEvent } from './game/events.js';
 import { createHaptics, cueFor, patternFor } from './game/haptics.js';
+import type { Haptics } from './game/haptics.js';
 import { packedBox } from './game/boxLayout.js';
 import { ITEM_ID, ITEM_IDS, itemById, setItem } from './game/item.js';
 import { createItemSlot } from './game/itemSlot.js';
@@ -12,6 +13,8 @@ import { ROOM_SAVE_FORMAT } from './game/roomSave.js';
 import type { UnknownObject } from './game/roomSave.js';
 import { createMemoryStore, createRoomSaver, createWebStore } from './game/roomStore.js';
 import { createSessionBuffer } from './game/sessionBuffer.js';
+import { createTakes, parseSettings } from './game/sounds.js';
+import type { SoundName } from './game/sounds.js';
 import { createTunables, LIVE_KNOBS } from './game/tunables.js';
 import { createPhysicsWorld } from './physics/world.js';
 import { createCameraControls } from './scene/cameraControls.js';
@@ -25,6 +28,7 @@ import { createScene } from './scene/scene.js';
 import { createStageLight } from './scene/stageLight.js';
 import { createBookletPages } from './scene/bookletPages.js';
 import { createCatalogPages } from './scene/catalogPages.js';
+import { createSoundPlayer, effectUrls, playAsAmbient } from './sound/player.js';
 import { createCatalogSheet } from './ui/catalogSheet.js';
 import { createControlCluster } from './ui/controlCluster.js';
 import { createManualFan } from './ui/manualFan.js';
@@ -32,6 +36,16 @@ import { createMenuButton } from './ui/menuButton.js';
 import type { MetricsOverlay } from './ui/metricsOverlay.js';
 import { createResetButton } from './ui/resetButton.js';
 import { createToggleButton } from './ui/toggleButton.js';
+
+/** What is kept under `key`; localStorage can throw (a sandboxed frame), and it is then kept for the session only. */
+function openStore(key: string) {
+  try {
+    return createWebStore(localStorage, key);
+  } catch (error) {
+    console.warn(`${key}: no localStorage, keeping it in memory`, error);
+    return createMemoryStore();
+  }
+}
 
 // The session's event stream, and the buffer that keeps it for export. Observers only:
 // nothing in the game reads it back.
@@ -89,7 +103,7 @@ const snapRotate = createToggleButton({ label: 'Snap rotate' });
 // Haptics: every moment buzzes a named cue through the buzzer slot. The web's buzzer plays
 // HAPTICS patterns through navigator.vibrate (absent on iOS Safari; a 0 ms knob is silent); a
 // native shell plugs its own in with haptics.setBuzzer (src/shell/capacitorHaptics.ts).
-const haptics = createHaptics({
+const buzz = createHaptics({
   buzzer: (cue) => {
     const pattern = patternFor(cue);
     if (pattern !== null) navigator.vibrate?.(pattern);
@@ -98,7 +112,42 @@ const haptics = createHaptics({
 // Inside the Capacitor shell the web buzzer is silent (no navigator.vibrate on iOS): the
 // shell's buzzer takes the slot. Loaded only there — the web never fetches the plugin.
 if (location.protocol === SHELL.protocol) {
-  import('./shell/capacitorHaptics.js').then(({ connectNativeHaptics }) => connectNativeHaptics(haptics));
+  import('./shell/capacitorHaptics.js').then(({ connectNativeHaptics }) => connectNativeHaptics(buzz));
+}
+
+// Sound: every cue is heard as well as felt, and a page turning is heard alone. The menu's Sounds
+// switch turns it off and is remembered in a key of its own, never in the room's save.
+playAsAmbient(navigator);
+const soundStore = openStore(SOUND.settingsKey);
+const soundSettings = parseSettings(soundStore.read());
+const player = createSoundPlayer({
+  urls: effectUrls,
+  createContext: () => new AudioContext({ latencyHint: 'interactive' }),
+  load: async (url) => (await fetch(url)).arrayBuffer(),
+});
+const takes = createTakes({ now: () => performance.now() });
+function sound(name: SoundName) {
+  if (!soundSettings.sounds) return;
+  const take = takes.next(name);
+  if (take) player.play(take.file, take.gain);
+}
+// Captured, since the room's gestures stop their events from reaching the window.
+for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, player.unlock, { capture: true });
+document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? player.suspend() : player.resume()));
+const haptics: Haptics = {
+  ...buzz,
+  cue(name) {
+    buzz.cue(name);
+    sound(name);
+  },
+};
+/** Sounds `sheet`'s page turns: `page` changing, never the sheet opening or closing on the same page. */
+function soundPages(sheet: { currentPage: number; onChange(fn: (state: { page: number }) => void): void }) {
+  let shown = sheet.currentPage;
+  sheet.onChange(({ page }) => {
+    if (page !== shown) sound('page');
+    shown = page;
+  });
 }
 events.on(ANY, (event) => {
   const cue = cueFor(event);
@@ -109,7 +158,10 @@ events.on(ANY, (event) => {
 // subscribed once, where it is built (its dispose drops them) — never again on a re-activation. A
 // restore turns pages to the saved ones but is not a rest point: the save has nothing new to write.
 let restoring = true;
-const adopt = (world: ItemWorld) => world.booklet.onChange(() => restoring || saver.changed());
+const adopt = (world: ItemWorld) => {
+  world.booklet.onChange(() => restoring || saver.changed());
+  soundPages(world.booklet);
+};
 
 // The worlds in the room — each one item's flatpack, booklet and everything that works them
 // (src/scene/itemWorld.ts) — none until the first pick. A pick adds a world beside the ones in
@@ -149,14 +201,7 @@ const items = createItemSlot({
 // fasten or unfasten, a repack, a recovery, a page turn, a pick — and at once when the page goes to
 // the background. The restore below reads it back once at boot. localStorage can throw (a sandboxed
 // frame): the save then lives in memory for the session.
-const store = (() => {
-  try {
-    return createWebStore(localStorage, SAVE.key);
-  } catch (error) {
-    console.warn('room save: no localStorage, keeping it in memory', error);
-    return createMemoryStore();
-  }
-})();
+const store = openStore(SAVE.key);
 // Objects of a kind this build does not know, handed back by the restore: every save carries them on.
 let carried: UnknownObject[] = [];
 const saver = createRoomSaver({
@@ -189,6 +234,7 @@ const catalog = createCatalogSheet({
 });
 document.body.append(catalog.scrim, catalog.thumb, catalog.element);
 catalogPages.prerender();
+soundPages(catalog);
 
 // The manuals are the switcher (1.9.9.3, option B): every world's manual in the pocket at the band's
 // end, spread out of it as a row of covers on a tap. A tap on a cover is a pick like the catalog's;
@@ -280,6 +326,15 @@ const repack = createResetButton({
 // Closing the menu drops a Repack hold in progress.
 menu.add(repack.element, { onClose: repack.cancel });
 menu.add(snapRotate.element);
+const soundsToggle = createToggleButton({
+  label: 'Sounds',
+  pressed: soundSettings.sounds,
+  onChange: (on) => {
+    soundSettings.sounds = on;
+    soundStore.write(JSON.stringify(soundSettings));
+  },
+});
+menu.add(soundsToggle.element);
 // Metrics: a frame-time readout, switched from the menu. Built in unless VITE_METRICS=off
 // (the store release): the guard is a build-time constant, so an off build drops the row,
 // the module and its chunk — the same way the DEV guard below drops src/dev.
