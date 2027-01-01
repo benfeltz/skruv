@@ -1,19 +1,23 @@
 name: App
 
-# Skruv (site.skruv): the one app, TestFlight and App Store, uploaded to TestFlight on every
-# merge to main that changes code. Signing and the upload follow Reticle's release workflow.
+# Skruv (site.skruv): the one app, TestFlight and App Store. Publish a GitHub release and its tagged
+# code is tested, built and uploaded to TestFlight; a merge uploads nothing, and nothing goes to the App
+# Store by itself. Tags: v1.0-beta.1 for TestFlight (tick "pre-release"), v1.0 for the App Store,
+# v1.0-fix.1 for a fix Apple asks for; app/scripts/release-version.sh checks them. "Run workflow" on main
+# does the same by hand. Signing and the upload follow Reticle's release workflow.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (e.g. 1.0.1). Defaults to MARKETING_VERSION in the Xcode project'
+        required: false
 
 permissions:
   contents: read
 
-# Two merges in a row each upload; neither is cancelled.
+# One upload at a time; a running one is never cancelled.
 concurrency:
   group: app-testflight
   cancel-in-progress: false
@@ -22,8 +26,20 @@ jobs:
   testflight:
     runs-on: xcode-27
     environment: testflight
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.number.outputs.version }}
+      build: ${{ steps.number.outputs.build }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check the tag against the version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          ASKED: ${{ inputs.version }}
+        run: |
+          VERSION=$(app/scripts/release-version.sh "$TAG" "$ASKED")
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
 
       - uses: actions/setup-node@v4
         with:
@@ -74,9 +90,12 @@ jobs:
       # Minutes since 2026-01-01 (UTC): the same formula as ios.sh testflight, so every upload
       # beats the earlier local ones (414799–419742). A run_number would start again at 1.
       - name: Set build number
+        id: number
         run: |
           BUILD_NUMBER=$(( ($(date -u +%s) - 1767225600) / 60 ))
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> $GITHUB_ENV
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "build=$BUILD_NUMBER" >> $GITHUB_OUTPUT
           echo "Build number: $BUILD_NUMBER"
 
       - name: Build the web app and sync the shell
@@ -99,6 +118,7 @@ jobs:
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE="$PROFILE_UUID" \
+            MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
       - name: Export IPA
@@ -144,3 +164,22 @@ jobs:
             --file build/export/App.ipa \
             --apiKey "$KEY_ID" \
             --apiIssuer "$ISSUER_ID"
+
+  # So you can always tell which code a TestFlight build came from.
+  note:
+    needs: testflight
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Write the build number in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          LINE: 'TestFlight: ${{ needs.testflight.outputs.version }} (${{ needs.testflight.outputs.build }})'
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md
+          printf '\n\n%s\n' "$LINE" >> notes.md
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.md
