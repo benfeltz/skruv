@@ -3,7 +3,10 @@
 // going to the background stops it, and the next touch or the return starts it again.
 
 /** The part of an AudioContext this uses, so a test can stand one in. */
-export type Context = Pick<AudioContext, 'state' | 'resume' | 'suspend' | 'decodeAudioData' | 'createBufferSource' | 'createGain' | 'destination'>;
+export type Context = Pick<AudioContext, 'state' | 'resume' | 'suspend' | 'decodeAudioData' | 'createBufferSource' | 'createGain' | 'createMediaElementSource' | 'currentTime' | 'destination'>;
+
+// How quickly a loop follows its level (s): slow enough that the switch is a fade, not a click.
+const FADE_SECONDS = 0.3;
 
 export interface SoundPlayerDeps {
   /** Recording name to its URL. */
@@ -16,8 +19,10 @@ export interface SoundPlayerDeps {
 }
 
 /**
- * `{ unlock, play, suspend, resume }`: call `unlock` from every touch and key; `play(file, gain)` starts a
- * recording at once, and does nothing while the context isn't running or the recording isn't ready.
+ * `{ unlock, play, loop, attach, suspend, resume }`: call `unlock` from every touch and key; `play(file, gain)`
+ * starts a recording at once, and does nothing while the context isn't running or the recording isn't ready.
+ * `loop(file, gain)` keeps a recording going round at that level and is cheap to call every frame. `attach`
+ * plays an audio element at a level (iOS ignores the element's own volume); call it once, before `unlock`.
  */
 export function createSoundPlayer({ urls, createContext, load, onError = (error) => console.warn('sound:', error) }: SoundPlayerDeps) {
   // Fetched at once, decoded when there is a context to do it.
@@ -27,6 +32,8 @@ export function createSoundPlayer({ urls, createContext, load, onError = (error)
     return { file, data };
   });
   const buffers = new Map<string, AudioBuffer>();
+  const loops = new Map<string, { level: GainNode; gain: number }>();
+  const elements: { element: HTMLMediaElement; gain: number }[] = [];
   let context: Context | null = null;
   const start = () => void context?.resume().catch(onError);
 
@@ -39,6 +46,12 @@ export function createSoundPlayer({ urls, createContext, load, onError = (error)
             .then((bytes) => made.decodeAudioData(bytes))
             .then((buffer) => buffers.set(file, buffer))
             .catch(onError);
+        }
+        for (const { element, gain } of elements) {
+          const level = made.createGain();
+          level.gain.value = gain;
+          made.createMediaElementSource(element).connect(level);
+          level.connect(made.destination);
         }
       }
       if (context.state !== 'running') start();
@@ -54,6 +67,30 @@ export function createSoundPlayer({ urls, createContext, load, onError = (error)
       level.connect(context.destination);
       source.start();
     },
+    loop(file: string, gain: number) {
+      const going = loops.get(file);
+      if (going ? going.gain === gain : gain === 0) return;
+      const buffer = buffers.get(file);
+      if (!context || context.state !== 'running' || !buffer) return;
+      if (going) {
+        going.gain = gain;
+        going.level.gain.setTargetAtTime(gain, context.currentTime, FADE_SECONDS);
+        return;
+      }
+      const source = context.createBufferSource();
+      const level = context.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      level.gain.value = 0;
+      level.gain.setTargetAtTime(gain, context.currentTime, FADE_SECONDS);
+      source.connect(level);
+      level.connect(context.destination);
+      source.start();
+      loops.set(file, { level, gain });
+    },
+    attach(element: HTMLMediaElement, gain: number) {
+      elements.push({ element, gain });
+    },
     suspend: () => void context?.suspend().catch(onError),
     resume: start,
   };
@@ -61,10 +98,13 @@ export function createSoundPlayer({ urls, createContext, load, onError = (error)
 
 export type SoundPlayer = ReturnType<typeof createSoundPlayer>;
 
-/** The effects' URLs by file name, as the build serves them. */
-export const effectUrls: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(import.meta.glob<string>('./effects/*', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]),
-);
+const byName = (urls: Record<string, string>): Readonly<Record<string, string>> =>
+  Object.fromEntries(Object.entries(urls).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]));
+
+/** The recordings' URLs by file name, as the build serves them: the effects, the loops, and the music in its order. */
+export const effectUrls = byName(import.meta.glob<string>('./effects/*', { eager: true, query: '?url', import: 'default' }));
+export const ambienceUrls = byName(import.meta.glob<string>('./ambience/*', { eager: true, query: '?url', import: 'default' }));
+export const musicUrls = byName(import.meta.glob<string>('./music/*', { eager: true, query: '?url', import: 'default' }));
 
 /**
  * Tells iOS the game's sound is background sound: it mixes with the player's own music or podcast
