@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "site.skruv.capacitor"
+    namespace = "com.benfeltz.skruv"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "site.skruv.capacitor"
+        applicationId "com.benfeltz.skruv"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

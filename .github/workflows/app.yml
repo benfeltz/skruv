@@ -1,6 +1,6 @@
 name: App
 
-# Skruv Capacitor (site.skruv.capacitor): the iteration app, uploaded to TestFlight on every
+# Skruv (com.benfeltz.skruv): the one app, TestFlight and App Store, uploaded to TestFlight on every
 # merge to main that changes code. Signing and the upload follow Reticle's release workflow.
 on:
   push:
@@ -95,7 +95,7 @@ jobs:
             -archivePath build/App.xcarchive \
             -destination 'generic/platform=iOS' \
             DEVELOPMENT_TEAM=P48A4S4YXT \
-            PRODUCT_BUNDLE_IDENTIFIER=site.skruv.capacitor \
+            PRODUCT_BUNDLE_IDENTIFIER=com.benfeltz.skruv \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE="$PROFILE_UUID" \
@@ -119,7 +119,7 @@ jobs:
               <false/>
               <key>provisioningProfiles</key>
               <dict>
-                  <key>site.skruv.capacitor</key>
+                  <key>com.benfeltz.skruv</key>
                   <string>${PROFILE_UUID}</string>
               </dict>
           </dict>

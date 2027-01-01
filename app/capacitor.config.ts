@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-// The Capacitor shell (Skruv Capacitor) of the web build at ../web. Bundled mode (default):
+// The Capacitor shell of the web build at ../web. Bundled mode (default):
 // the app serves ../web/dist from capacitor://localhost/. Live reload: set CAP_LIVE_URL to
 // the Vite dev server on the LAN (`http://<mac-ip>:5173/`) before `cap sync`, and the shell
 // loads that instead — HMR on the phone. Unset it and sync again to go back to the bundled
@@ -8,8 +8,8 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const live = process.env.CAP_LIVE_URL;
 
 const config: CapacitorConfig = {
-  appId: 'site.skruv.capacitor',
-  appName: 'Skruv Capacitor',
+  appId: 'com.benfeltz.skruv',
+  appName: 'Skruv',
   webDir: '../web/dist',
   server: live ? { url: live, cleartext: true } : {},
   ios: {
