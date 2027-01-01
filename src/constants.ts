@@ -1225,7 +1225,10 @@ export type NativeStyle = 'light' | 'medium' | 'heavy' | 'success';
 // The building sounds (src/game/sounds.ts, played by src/sound/player.ts), one per haptic cue and one for a
 // page turning. `takes` are the recordings in src/sound/effects/, played in turn; they share one peak level,
 // and `gain` (0 to 1) sets how loud the moment is. The same moment never sounds twice within `gapMs`.
-// `settingsKey` is where the menu's Sounds switch is kept.
+// `settingsKey` is where the menu's Sounds and Music switches are kept.
+// `ambience` is what comes in through the window, looped, at its loudest: birds by day, crickets by night
+// (src/game/sounds.ts `ambienceLevel`). `music` is the level of src/sound/music/, played in file order, and the
+// rest between two tracks.
 export const SOUND = {
   settingsKey: 'skruv.sound',
   effects: {
@@ -1236,7 +1239,14 @@ export const SOUND = {
     lock: { takes: ['lock-1.mp3'], gain: 0.45, gapMs: 120 },
     page: { takes: ['page-1.mp3', 'page-2.mp3', 'page-3.mp3', 'page-4.mp3'], gain: 0.3, gapMs: 120 },
   },
-} satisfies { settingsKey: string; effects: Record<string, { takes: string[]; gain: number; gapMs: number }> };
+  ambience: { birds: { file: 'birds.mp3', gain: 0.2 }, crickets: { file: 'crickets.mp3', gain: 0.12 } },
+  music: { gain: 0.5, restMs: 15_000 },
+} satisfies {
+  settingsKey: string;
+  ambience: Record<string, { file: string; gain: number }>;
+  music: { gain: number; restMs: number };
+  effects: Record<string, { takes: string[]; gain: number; gapMs: number }>;
+};
 
 // The Capacitor shell: the iOS app serves the bundled build from capacitor://localhost/ and
 // can't append a query to a bundled file, so its scheme is how the page knows it is inside.

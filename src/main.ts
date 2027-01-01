@@ -13,8 +13,8 @@ import { ROOM_SAVE_FORMAT } from './game/roomSave.js';
 import type { UnknownObject } from './game/roomSave.js';
 import { createMemoryStore, createRoomSaver, createWebStore } from './game/roomStore.js';
 import { createSessionBuffer } from './game/sessionBuffer.js';
-import { createTakes, parseSettings } from './game/sounds.js';
-import type { SoundName } from './game/sounds.js';
+import { ambienceLevel, createTakes, parseSettings } from './game/sounds.js';
+import type { Ambience, SoundName, SoundSettings } from './game/sounds.js';
 import { createTunables, LIVE_KNOBS } from './game/tunables.js';
 import { createPhysicsWorld } from './physics/world.js';
 import { createCameraControls } from './scene/cameraControls.js';
@@ -28,7 +28,8 @@ import { createScene } from './scene/scene.js';
 import { createStageLight } from './scene/stageLight.js';
 import { createBookletPages } from './scene/bookletPages.js';
 import { createCatalogPages } from './scene/catalogPages.js';
-import { createSoundPlayer, effectUrls, playAsAmbient } from './sound/player.js';
+import { createMusic } from './sound/music.js';
+import { ambienceUrls, createSoundPlayer, effectUrls, musicUrls, playAsAmbient } from './sound/player.js';
 import { createCatalogSheet } from './ui/catalogSheet.js';
 import { createControlCluster } from './ui/controlCluster.js';
 import { createManualFan } from './ui/manualFan.js';
@@ -36,6 +37,12 @@ import { createMenuButton } from './ui/menuButton.js';
 import type { MetricsOverlay } from './ui/metricsOverlay.js';
 import { createResetButton } from './ui/resetButton.js';
 import { createToggleButton } from './ui/toggleButton.js';
+
+/** Runs `fn` after `ms`; returns the cancel. */
+function after(fn: () => void, ms: number) {
+  const id = setTimeout(fn, ms);
+  return () => clearTimeout(id);
+}
 
 /** What is kept under `key`; localStorage can throw (a sandboxed frame), and it is then kept for the session only. */
 function openStore(key: string) {
@@ -115,13 +122,14 @@ if (location.protocol === SHELL.protocol) {
   import('./shell/capacitorHaptics.js').then(({ connectNativeHaptics }) => connectNativeHaptics(buzz));
 }
 
-// Sound: every cue is heard as well as felt, and a page turning is heard alone. The menu's Sounds
-// switch turns it off and is remembered in a key of its own, never in the room's save.
+// Sound: every cue is heard as well as felt, a page turning is heard alone, birds or crickets come in
+// through the window, and music plays. The menu's Sounds and Music switches turn them off and are
+// remembered in a key of their own, never in the room's save.
 playAsAmbient(navigator);
 const soundStore = openStore(SOUND.settingsKey);
 const soundSettings = parseSettings(soundStore.read());
 const player = createSoundPlayer({
-  urls: effectUrls,
+  urls: { ...effectUrls, ...ambienceUrls },
   createContext: () => new AudioContext({ latencyHint: 'interactive' }),
   load: async (url) => (await fetch(url)).arrayBuffer(),
 });
@@ -131,9 +139,33 @@ function sound(name: SoundName) {
   const take = takes.next(name);
   if (take) player.play(take.file, take.gain);
 }
+const musicElement = new Audio();
+musicElement.preload = 'none';
+player.attach(musicElement, SOUND.music.gain);
+const tracks = Object.values(musicUrls);
+const music = createMusic({
+  element: musicElement,
+  tracks,
+  // A different opening from one visit to the next.
+  first: Math.floor(Math.random() * tracks.length),
+  restMs: SOUND.music.restMs,
+  schedule: after,
+});
+music.setOn(soundSettings.music);
 // Captured, since the room's gestures stop their events from reaching the window.
-for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, player.unlock, { capture: true });
-document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? player.suspend() : player.resume()));
+for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
+  window.addEventListener(type, () => {
+    player.unlock();
+    music.unlock();
+  }, { capture: true });
+}
+document.addEventListener('visibilitychange', () => {
+  const visible = document.visibilityState !== 'hidden';
+  if (visible) player.resume();
+  else player.suspend();
+  music.setVisible(visible);
+});
+const ambience: Ambience[] = ['birds', 'crickets'];
 const haptics: Haptics = {
   ...buzz,
   cue(name) {
@@ -207,10 +239,7 @@ let carried: UnknownObject[] = [];
 const saver = createRoomSaver({
   store,
   now: () => new Date().toISOString(),
-  schedule: (fn, ms) => {
-    const id = setTimeout(fn, ms);
-    return () => clearTimeout(id);
-  },
+  schedule: after,
   snapshot: () => {
     const objects = [...items.all().map((world) => world.snapshot()), ...carried];
     return objects.length ? { format: ROOM_SAVE_FORMAT, savedAt: '', world: { sky: { phase: STAGE.sky.phase }, camera: cameraControls.pose() }, objects } : null;
@@ -326,15 +355,18 @@ const repack = createResetButton({
 // Closing the menu drops a Repack hold in progress.
 menu.add(repack.element, { onClose: repack.cancel });
 menu.add(snapRotate.element);
-const soundsToggle = createToggleButton({
-  label: 'Sounds',
-  pressed: soundSettings.sounds,
-  onChange: (on) => {
-    soundSettings.sounds = on;
-    soundStore.write(JSON.stringify(soundSettings));
-  },
-});
-menu.add(soundsToggle.element);
+const soundSwitch = (label: string, key: keyof SoundSettings) =>
+  createToggleButton({
+    label,
+    pressed: soundSettings[key],
+    onChange: (on) => {
+      soundSettings[key] = on;
+      soundStore.write(JSON.stringify(soundSettings));
+      music.setOn(soundSettings.music);
+    },
+  }).element;
+menu.add(soundSwitch('Sounds', 'sounds'));
+menu.add(soundSwitch('Music', 'music'));
 // Metrics: a frame-time readout, switched from the menu. Built in unless VITE_METRICS=off
 // (the store release): the guard is a build-time constant, so an off build drops the row,
 // the module and its chunk — the same way the DEV guard below drops src/dev.
@@ -369,6 +401,7 @@ let metrics: MetricsOverlay | null = null;
 createLoop((delta, rawDelta) => {
   cameraControls.update(delta);
   stageLight.update(room.update(camera.position, renderer, delta));
+  for (const name of ambience) player.loop(SOUND.ambience[name].file, soundSettings.sounds ? ambienceLevel(name, STAGE.sky.phase) : 0);
   items.current?.update(delta);
   // The kept worlds, after the physics step the active one ran: their riders follow, their drawn hardware is put back.
   for (const world of items.all()) if (world !== items.current) world.keep();

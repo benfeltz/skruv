@@ -42,7 +42,7 @@ src/
   constants.ts   every tunable (sizes, colors, camera limits, DPR cap, timing)
   scene/         Three.js renderer, room, render loop, camera controls
   physics/       Rapier world + bodies (PR 2)
-  sound/         Web Audio player and the recordings (effects/); which sound plays when is game/sounds.ts
+  sound/         Web Audio player, the music player and the recordings (effects/, ambience/, music/); which sound plays when is game/sounds.ts
   shell/         code that runs only inside the Capacitor app (loaded by dynamic import when the page's protocol is capacitor:)
   game/          rules, state, assembly logic; item.ts is the only door to items/; roomSave.ts is the save format
   ui/            DOM/CSS overlays
