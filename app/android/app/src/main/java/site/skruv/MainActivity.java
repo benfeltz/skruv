@@ -1,4 +1,4 @@
-package site.skruv.capacitor;
+package site.skruv;
 
 import com.getcapacitor.BridgeActivity;
 
