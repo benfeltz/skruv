@@ -15,7 +15,7 @@ describe('GitHub Pages deploy', () => {
     expect(viteConfig.base).toBe('/');
   });
 
-  it('deploys the whole site (marketing pages + the game under /play/) on pushes to main', () => {
+  it('deploys the whole site (the marketing page + the game under /play/) on pushes to main', () => {
     const workflow = read('.github/workflows/deploy.yml');
     expect(workflow).toMatch(/branches:\s*\[main\]/);
     expect(workflow).toMatch(/run: npm run build:site/);

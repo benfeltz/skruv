@@ -1,4 +1,4 @@
-// Builds the whole of skruv.site into _site/: the marketing pages (site/, plain static files)
+// Builds the whole of skruv.site into _site/: the marketing page (site/, plain static files)
 // at the root, and the game beneath PLAY_BASE. The game's own build (`npm run build`, web/dist
 // at base '/') is untouched — the Capacitor shell still loads it from its root.
 //

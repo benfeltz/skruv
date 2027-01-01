@@ -12,8 +12,17 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const pages = (readdirSync(siteDir, { recursive: true }) as string[]).filter((path) => path.endsWith('.html'));
 
 describe('marketing site', () => {
-  it('has the landing, support and privacy pages', () => {
-    expect(pages.sort()).toEqual(['index.html', 'privacy/index.html', 'support/index.html']);
+  it('is one page, with the support and privacy sections the App Store listing links to', () => {
+    expect(pages).toEqual(['index.html']);
+    const html = read('site/index.html');
+    for (const id of ['support', 'privacy']) expect(html).toContain(`id="${id}"`);
+  });
+
+  it.each(pages)('%s: every link to a section resolves', (page) => {
+    const html = read(`site/${page}`);
+    const sections = [...html.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]);
+    expect(sections.length).toBeGreaterThan(0);
+    for (const id of sections) expect(html, `#${id}`).toContain(`id="${id}"`);
   });
 
   it.each(pages)('%s: every root-relative link and asset resolves', (page) => {

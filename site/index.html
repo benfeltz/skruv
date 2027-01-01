@@ -1,200 +1,115 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Skruv — Flatpack furniture, built with your fingers</title>
-    <meta
-      name="description"
-      content="Skruv is a 3D flatpack-assembly game for your phone. Open the box, follow the wordless manual, and build a bookcase, a side table, a nightstand and a bed — free in your browser."
-    />
-    <meta name="theme-color" content="#1b1d22" />
-    <link rel="icon" href="/play/icon-192.png" />
-    <link rel="apple-touch-icon" href="/play/icon-180.png" />
-    <meta property="og:title" content="Skruv" />
-    <meta property="og:description" content="Flatpack furniture, built with your fingers. Free in your browser." />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://skruv.site/" />
-    <meta property="og:image" content="https://skruv.site/images/johnny.webp" />
-    <link rel="stylesheet" href="/styles.css" />
-  </head>
-  <body>
-    <header class="topbar">
-      <div class="container">
-        <a class="wordmark" href="/">SKRUV</a>
-        <nav class="topnav" aria-label="Site">
-          <a class="hide-sm" href="#how-it-works">How it works</a>
-          <a href="/support/">Support</a>
-          <a class="hide-sm" href="/privacy/">Privacy</a>
-          <a class="btn btn-paper btn-sm" href="/play/">Play</a>
-        </nav>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skruv: a dollhouse where everything comes flatpacked</title>
+<meta name="description" content="Open the box, follow the pictures and build the furniture, one dowel at a time. A cosy flatpack-building game for iPhone and the browser.">
+<link rel="canonical" href="https://skruv.site/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://skruv.site/">
+<meta property="og:title" content="Skruv">
+<meta property="og:description" content="A dollhouse where everything comes flatpacked.">
+<meta property="og:image" content="https://skruv.site/images/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2f5d57">
+<link rel="icon" href="/images/icon.png">
+<link rel="apple-touch-icon" href="/images/icon.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="hero">
+  <nav class="top" aria-label="Site"><img src="/images/icon.png" alt="Skruv icon" width="44" height="44"><a class="how-link" href="#how">How to play</a><a href="#support">Support</a><a href="#privacy">Privacy</a></nav>
+  <div class="stage">
+    <div class="say">
+      <h1>SKRUV</h1>
+      <p class="tag">A dollhouse where everything comes flatpacked.</p>
+      <p class="lead">Open the box. Follow the pictures. Build the furniture, one dowel at a time, and fill your little room.</p>
+      <div class="go">
+        <a class="btn play" href="/play/">Play in your browser</a>
+        <!-- When the app is live: make this <a class="btn store" href="https://apps.apple.com/app/id6821439047"> and the small text "Download on the". -->
+        <span class="btn store"><small>Coming soon to the</small>App Store</span>
       </div>
-    </header>
+      <p class="free">Free in your browser. No ads, no account.</p>
+    </div>
+    <div class="house" id="house">
+      <img src="/images/house.webp" width="1600" height="1300" alt="A dollhouse room with two windows, furnished with a white bookcase, a bed, a nightstand and a side table on a round rug">
+      <video muted loop playsinline disablepictureinpicture preload="none" aria-hidden="true" tabindex="-1" src="/images/house.mp4"></video>
+      <button id="pause" type="button" hidden>Pause</button>
+    </div>
+  </div>
+</header>
 
-    <!-- ── HERO ─────────────────────────────────────────────── -->
-    <section class="hero">
-      <div class="container">
-        <div class="hero-card">
-          <h1 class="big">SKRUV</h1>
-          <p class="sub">Catalog</p>
-          <hr class="rule" />
-          <p class="tagline">Flatpack furniture, built with your fingers.</p>
-          <p class="hero-sub">
-            Pick a piece from the catalog, open the box on your floor, and follow the
-            wordless manual: tap dowels home, turn the cams, drive the screws. Every part is
-            real 3D, every fastener works both ways.
-          </p>
-          <div class="hero-actions">
-            <a class="btn btn-ink" href="/play/"><span class="dot" aria-hidden="true"></span>Play free</a>
-            <a class="btn btn-paper" href="#how-it-works" style="border-color: var(--ink)">How it works</a>
-          </div>
-          <p class="hero-note">Runs in Safari and Chrome on your phone. No download, no account.</p>
-          <!-- When the App Store listing is live, add the badge here, linking to
-               https://apps.apple.com/app/id<APP_ID>. -->
-        </div>
-        <div class="hero-shot">
-          <div class="phone">
-            <img src="/images/johnny.webp" alt="The JOHNNY bookcase's page in the Skruv catalog" width="585" height="1266" />
-          </div>
-        </div>
-      </div>
-    </section>
+<main>
+<section class="band how" id="how"><div class="in">
+  <h2>How to play</h2>
+  <ol class="steps">
+    <li><img src="/images/s-flat.webp" alt="A long flat cardboard box" loading="lazy"><div><h3>Pick a piece</h3><p>Leaf through the catalog and choose. A flat box lands on your floor.</p></div></li>
+    <li><img src="/images/s-apart.webp" alt="A bookcase with its side and top pulled apart, dowels showing" loading="lazy"><div><h3>Put it together</h3><p>Follow the manual. It has no words. Push the dowels in, turn the cams, drive the screws.</p></div></li>
+    <li><img src="/images/p-johnny.webp" alt="The finished bookcase" loading="lazy"><div><h3>Keep it</h3><p>Everything you finish stays in the room, right where you put it. Then order the next one.</p></div></li>
+  </ol>
+  <p class="note">Shelf in backwards? Take it out again. Every dowel, cam and screw works in both directions.</p>
+</div></section>
 
-    <main>
-      <!-- ── HOW IT WORKS ──────────────────────────────────── -->
-      <section id="how-it-works">
-        <div class="container">
-          <div class="page-head"><h2>How it works</h2></div>
-          <ol class="steps">
-            <li class="step">
-              <span class="step-num">1</span>
-              <strong>Pick</strong>
-              <p>Leaf through the catalog and pick a piece. Tap <em>Own it now!</em> and the box lands on your floor.</p>
-            </li>
-            <li class="step">
-              <span class="step-num">2</span>
-              <strong>Unpack</strong>
-              <p>Lay the panels out. Drag a part to move it, circle its ring to turn it, lift it with a second finger.</p>
-            </li>
-            <li class="step">
-              <span class="step-num">3</span>
-              <strong>Build</strong>
-              <p>Follow the picture manual. Seat the dowels, tighten the cams, drive the screws and slide the drawer home.</p>
-            </li>
-          </ol>
-          <p class="note">
-            Made a mistake? Nothing is ever glued: pull the dowel, back the screw out, turn the cam
-            open. Your room saves itself as you go, right there in your browser.
-          </p>
-        </div>
-      </section>
+<section class="band cat" id="pieces"><div class="in">
+  <h2>The catalog so far</h2>
+  <div class="row">
+    <article><img src="/images/p-johnny.webp" alt="" loading="lazy"><h3>JOHNNY</h3><p class="kind">Bookcase</p><p>Sixty-one parts. Bring patience.</p></article>
+    <article><img src="/images/p-blank.webp" alt="" loading="lazy"><h3>BLANK</h3><p class="kind">Side table</p><p>A top and four legs that screw on by hand. Start here.</p></article>
+    <article><img src="/images/p-overkall.webp" alt="" loading="lazy"><h3>ÖVERKÄLL</h3><p class="kind">Nightstand</p><p>Has a drawer. You build the drawer too, and it slides.</p></article>
+    <article><img src="/images/p-somnlos.webp" alt="" loading="lazy"><h3>SÖMNLÖS</h3><p class="kind">Bed frame</p><p>Fifteen slats. Mattress not included.</p></article>
+  </div>
+</div></section>
 
-      <!-- ── CATALOG ───────────────────────────────────────── -->
-      <section class="catalog" id="catalog">
-        <div class="container">
-          <div class="page-head"><h2>The catalog</h2></div>
-          <p class="section-lede">Four pieces to build so far, each with its own box, its own hardware and its own manual.</p>
-          <div class="items">
-            <article class="item">
-              <div class="name">JOHNNY</div>
-              <div class="kind">Bookcase</div>
-              <div class="article">451.000.01</div>
-            </article>
-            <article class="item">
-              <div class="name">BLANK</div>
-              <div class="kind">Side table</div>
-              <div class="article">452.000.01</div>
-            </article>
-            <article class="item">
-              <div class="name">ÖVERKÄLL</div>
-              <div class="kind">Nightstand</div>
-              <div class="article">453.000.01</div>
-            </article>
-            <article class="item">
-              <div class="name">SÖMNLÖS</div>
-              <div class="kind">Bed frame</div>
-              <div class="article">454.000.01</div>
-            </article>
-          </div>
-        </div>
-      </section>
+<section class="band shots" id="game" aria-label="Screenshots">
+  <h2>From the game</h2>
+  <div class="strip" tabindex="0">
+    <figure><img src="/images/catalog.webp" width="585" height="1266" alt="The catalog's cover, over the room" loading="lazy"><figcaption>Open the catalog</figcaption></figure>
+    <figure><img src="/images/johnny.webp" width="585" height="1266" alt="JOHNNY's catalog page" loading="lazy"><figcaption>Choose your piece</figcaption></figure>
+    <figure><img src="/images/flatpack.webp" width="585" height="1266" alt="A flat cardboard box on a wooden floor" loading="lazy"><figcaption>The box arrives</figcaption></figure>
+    <figure><img src="/images/manual.webp" width="585" height="1266" alt="The bookcase's manual" loading="lazy"><figcaption>Follow the manual</figcaption></figure>
+  </div>
+</section>
 
-      <!-- ── SCREENSHOTS ───────────────────────────────────── -->
-      <section id="screenshots">
-        <div class="container">
-          <div class="page-head"><h2>A look inside</h2></div>
-          <div class="shots" role="region" aria-label="Screenshots" tabindex="0">
-            <figure>
-              <div class="phone"><img src="/images/catalog.webp" alt="The Skruv catalog's cover, showing a room with all four pieces" width="585" height="1266" loading="lazy" /></div>
-              <figcaption>Browse the catalog</figcaption>
-            </figure>
-            <figure>
-              <div class="phone"><img src="/images/johnny.webp" alt="The JOHNNY bookcase's catalog page with its two colours" width="585" height="1266" loading="lazy" /></div>
-              <figcaption>Choose your piece and colour</figcaption>
-            </figure>
-            <figure>
-              <div class="phone"><img src="/images/flatpack.webp" alt="A flatpack box lying on the wooden floor of the room" width="585" height="1266" loading="lazy" /></div>
-              <figcaption>The box lands in your room</figcaption>
-            </figure>
-            <figure>
-              <div class="phone"><img src="/images/manual.webp" alt="The JOHNNY assembly manual's cover" width="585" height="1266" loading="lazy" /></div>
-              <figcaption>Follow the wordless manual</figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
+<section class="band" id="support"><div class="in two">
+  <div><h2>Support</h2><p class="ask">Found a bug, or want to suggest a piece of furniture? Email <a href="mailto:support@skruv.site">support@skruv.site</a>. Your phone model, the piece and a screenshot help most.</p></div>
+  <div>
+    <details open><summary>How do I move, turn and lift parts?</summary><ul><li>Drag a part to move it.</li><li>Tap it, then drag one of its rings to turn it.</li><li>To lift, slide a second finger up while you drag, or use the lift line at the side.</li><li>Drag empty space to look around, and pinch to zoom.</li></ul><p>On a computer, hold Shift to raise a part, right-drag to pan and scroll to zoom.</p></details>
+    <details><summary>How do the tools work?</summary><p>Bring the tool to the screw, bolt or cam, then circle it to turn. Hold it still to drive it all the way. Dowels and pins need no tool: drop one over its hole, then tap it home.</p></details>
+    <details><summary>How do I start a piece over, or remove it?</summary><p>To start over, open the menu and hold Repack until the bar fills. To remove a piece, spread the manuals and hold the open one's cover. Let go early to cancel.</p></details>
+    <details><summary>Is my room saved?</summary><p>Yes, on your device, as you build. It doesn't sync between devices, and the app and the browser each keep their own room. Deleting the app or clearing the site's data deletes that room.</p></details>
+    <details><summary>It's slow, or the screen stays blank</summary><p>Reload first: your room is saved. Then update your browser and close other tabs. Low Power Mode on an iPhone also slows the game down.</p></details>
+  </div>
+</div></section>
 
-      <!-- ── PLAY ──────────────────────────────────────────── -->
-      <section class="play" id="play">
-        <div class="container">
-          <div>
-            <h2>Play it now</h2>
-            <p>
-              Skruv is made for a phone in your hand: open <strong>skruv.site/play</strong> in
-              Safari or Chrome and build. On a phone, add it to your Home Screen and it opens
-              full screen, like an app.
-            </p>
-            <p>On a computer, try it right here: drag to look around, scroll to zoom, hold Shift to lift a part.</p>
-            <a class="btn btn-paper" href="/play/"><span class="dot" aria-hidden="true"></span>Open full screen</a>
-          </div>
-          <div class="play-frame">
-            <div class="phone" id="play-phone">
-              <img src="/images/catalog.webp" alt="" width="585" height="1266" loading="lazy" />
-              <button class="play-start" type="button" id="play-start">
-                <span class="btn btn-paper"><span class="dot" aria-hidden="true"></span>Play here</span>
-                <small>Loads the game in this frame</small>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
+<section class="band priv" id="privacy"><div class="in two">
+  <div><h2>Privacy policy</h2><p class="date">Last updated January 1, 2027</p></div>
+  <dl>
+    <div><dt>What we collect</dt><dd>Nothing. Skruv has no accounts, ads, analytics or tracking, and the game never sends us anything about you.</dd></div>
+    <div><dt>What stays on your device</dt><dd>Your room, saved by the app or your browser. Delete the app or clear the site's data to remove it. It may be part of your phone's backup.</dd></div>
+    <div><dt>Device features</dt><dd>The app makes short vibrations. It doesn't use your camera, microphone, location, contacts or photos.</dd></div>
+    <div><dt>This website</dt><dd>GitHub hosts this site and may log visitors' IP addresses for security. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>. We set no cookies.</dd></div>
+    <div><dt>Children</dt><dd>We don't knowingly collect information from anyone, including children under 13.</dd></div>
+    <div><dt>Email and changes</dt><dd>If you write to <a href="mailto:support@skruv.site">support@skruv.site</a>, we use your address only to reply. Changes to this policy appear here with a new date.</dd></div>
+  </dl>
+</div></section>
+</main>
 
-    <footer>
-      <div class="container">
-        <nav class="footer-nav" aria-label="Footer">
-          <a href="/play/">Play</a>
-          <a href="/#how-it-works">How it works</a>
-          <a href="/support/">Support</a>
-          <a href="/privacy/">Privacy</a>
-          <a href="mailto:support@skruv.site">Contact</a>
-        </nav>
-        <p>&copy; 2026 Skruv</p>
-      </div>
-    </footer>
+<footer class="band"><div class="in"><b>SKRUV</b><a href="#how">How to play</a><a href="#support">Support</a><a href="#privacy">Privacy</a><a href="/play/">Play</a><small>&copy; 2027 Skruv</small></div></footer>
 
-    <script>
-      // The embedded game loads only on a tap: the landing page stays light, and nothing
-      // starts WebGL until someone asks for it.
-      document.getElementById('play-start').addEventListener('click', function () {
-        var frame = document.createElement('iframe');
-        frame.src = '/play/';
-        frame.title = 'Skruv';
-        frame.allow = 'fullscreen; vibrate';
-        var phone = document.getElementById('play-phone');
-        phone.replaceChildren(frame);
-        frame.focus();
-      });
-    </script>
-  </body>
+<script>
+{
+  // The room furnishes itself once the page has loaded; people who ask for less motion keep the still.
+  const house = document.getElementById('house'), v = house.querySelector('video'), b = document.getElementById('pause');
+  let stopped = false;
+  const play = () => { if (!stopped) v.play().catch(() => {}); };
+  v.onplaying = () => { house.classList.add('on'); b.hidden = false; };
+  b.onclick = () => { stopped = !stopped; stopped ? v.pause() : play(); b.textContent = stopped ? 'Play' : 'Pause'; };
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) addEventListener('load', () => {
+    v.muted = true;
+    new IntersectionObserver(([e]) => e.isIntersecting ? play() : v.pause()).observe(house);
+  });
+}
+</script>
+</body>
 </html>
